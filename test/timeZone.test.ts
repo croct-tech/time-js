@@ -1,4 +1,4 @@
-import {Instant, LocalDateTime, TimeZone, ZoneOffset} from '../src';
+import {Instant, LocalDateTime, TimeZone, ZoneOffset, ZoneRules} from '../src';
 
 describe('A value object representing a timezone', () => {
     it('provides a constant for the UTC timezone', () => {
@@ -157,15 +157,37 @@ describe('A value object representing a timezone', () => {
             .toBe(true);
     });
 
-    it('caches the rules of a region', () => {
-        expect(TimeZone.of('America/Sao_Paulo').getRules())
-            .toBe(TimeZone.of('America/Sao_Paulo').getRules());
+    it.each(['America/Sao_Paulo', '-03:00', '+0545', 'UTC+05:45'])(
+        'reuses the zone and rules for "%s"',
+        (id: string) => {
+            const zone = TimeZone.of(id);
+            const rules = zone.getRules();
+
+            expect(TimeZone.of(id)).toBe(zone);
+            expect(TimeZone.of(id).getRules()).toBe(rules);
+        },
+    );
+
+    it('shares region rules with direct lookups', () => {
+        const rules = TimeZone.of('America/Sao_Paulo').getRules();
+
+        expect(ZoneRules.ofRegion('America/Sao_Paulo')).toBe(rules);
     });
 
-    it('caches the rules of an offset', () => {
-        const offset = ZoneOffset.of('-03:00');
+    it('shares prefixed zones across equivalent IDs and factories', () => {
+        expect(TimeZone.of('UTC')).toBe(TimeZone.UTC);
+        expect(TimeZone.of('GMT+3')).toBe(TimeZone.ofOffset('GMT', ZoneOffset.ofTotal(3)));
+    });
 
-        expect(offset.getRules()).toBe(offset.getRules());
+    it.each(['+00:00:01', 'GMT+00:00:01'])('leaves uncommon offsets uncached for "%s"', (id: string) => {
+        expect(TimeZone.of(id)).not.toBe(TimeZone.of(id));
+    });
+
+    it('continues to reject invalid IDs after a successful lookup', () => {
+        TimeZone.of('GMT+03:00');
+
+        expect(() => TimeZone.of('GMT+03:60'))
+            .toThrow('Offset minutes must be an integer between -59 and 59, but got 60.');
     });
 
     it.each([
