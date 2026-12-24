@@ -16,17 +16,10 @@ export abstract class TimeZone {
     private static SUPPORTED_TIMEZONE_IDS: ReadonlySet<string>;
 
     /**
-     * The UTC time zone.
-     */
-    private static UTC_ZONE: TimeZone;
-
-    /**
      * Returns the UTC time zone.
      */
     public static get UTC(): TimeZone {
-        TimeZone.UTC_ZONE ??= new ZoneRegion('UTC', ZoneRules.ofFixed(ZoneOffset.UTC));
-
-        return TimeZone.UTC_ZONE;
+        return ZoneRegion.of('UTC');
     }
 
     /**
@@ -171,6 +164,8 @@ export abstract class TimeZone {
  * @internal
  */
 class ZoneRegion extends TimeZone {
+    private static REGIONS = new Map<string, ZoneRegion>();
+
     /**
      * The prefixes that can be combined with a fixed offset to form a region ID.
      */
@@ -204,6 +199,12 @@ class ZoneRegion extends TimeZone {
      * @throws {Error} If the time zone ID is not supported.
      */
     public static of(id: string): ZoneRegion {
+        const cached = ZoneRegion.REGIONS.get(id);
+
+        if (cached !== undefined) {
+            return cached;
+        }
+
         const prefix = ZoneRegion.getPrefix(id);
 
         if (prefix !== null) {
@@ -217,7 +218,11 @@ class ZoneRegion extends TimeZone {
             throw new Error(`The timezone ${id} is not supported.`);
         }
 
-        return new ZoneRegion(id);
+        const region = new ZoneRegion(id);
+
+        ZoneRegion.REGIONS.set(id, region);
+
+        return region;
     }
 
     /**
@@ -239,7 +244,19 @@ class ZoneRegion extends TimeZone {
     private static ofPrefix(prefix: string, offset: ZoneOffset): ZoneRegion {
         const id = offset.getTotalSeconds() === 0 ? prefix : prefix + offset.toString();
 
-        return new ZoneRegion(id, ZoneRules.ofFixed(offset));
+        const cached = ZoneRegion.REGIONS.get(id);
+
+        if (cached !== undefined) {
+            return cached;
+        }
+
+        const region = new ZoneRegion(id, offset.getRules());
+
+        if (isQuarterHour(offset.getTotalSeconds())) {
+            ZoneRegion.REGIONS.set(id, region);
+        }
+
+        return region;
     }
 
     /**
@@ -273,6 +290,10 @@ class ZoneRegion extends TimeZone {
  * A time-zone offset from UTC/Greenwich, such as `-03:00`.
  */
 export class ZoneOffset extends TimeZone {
+    private static OFFSETS = new Map<string, ZoneOffset>();
+
+    private static OFFSETS_BY_SECONDS = new Map<number, ZoneOffset>();
+
     /**
      * The maximum offset in seconds, corresponding to `+18:00`.
      */
@@ -348,6 +369,12 @@ export class ZoneOffset extends TimeZone {
             return ZoneOffset.UTC;
         }
 
+        const cached = ZoneOffset.OFFSETS.get(id);
+
+        if (cached !== undefined) {
+            return cached;
+        }
+
         const groups = id.match(ZoneOffset.PATTERN)?.groups;
 
         if (groups === undefined) {
@@ -356,11 +383,17 @@ export class ZoneOffset extends TimeZone {
 
         const sign = groups.sign === '-' ? -1 : 1;
 
-        return ZoneOffset.ofTotal(
+        const offset = ZoneOffset.ofTotal(
             Number.parseInt(groups.longHours ?? groups.shortHours, 10) * sign,
             Number.parseInt(groups.minutes ?? '0', 10) * sign,
             Number.parseInt(groups.seconds ?? '0', 10) * sign,
         );
+
+        if (isQuarterHour(offset.getTotalSeconds())) {
+            ZoneOffset.OFFSETS.set(id, offset);
+        }
+
+        return offset;
     }
 
     /**
@@ -425,7 +458,19 @@ export class ZoneOffset extends TimeZone {
             return ZoneOffset.UTC;
         }
 
-        return new ZoneOffset(totalSeconds);
+        if (!isQuarterHour(totalSeconds)) {
+            return new ZoneOffset(totalSeconds);
+        }
+
+        let offset = ZoneOffset.OFFSETS_BY_SECONDS.get(totalSeconds);
+
+        if (offset === undefined) {
+            offset = new ZoneOffset(totalSeconds);
+
+            ZoneOffset.OFFSETS_BY_SECONDS.set(totalSeconds, offset);
+        }
+
+        return offset;
     }
 
     /**
@@ -477,4 +522,8 @@ export class ZoneOffset extends TimeZone {
 
         return `${id}:${second.toString().padStart(2, '0')}`;
     }
+}
+
+function isQuarterHour(totalSeconds: number): boolean {
+    return totalSeconds % (15 * LocalTime.SECONDS_PER_MINUTE) === 0;
 }
