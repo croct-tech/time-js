@@ -250,9 +250,9 @@ class ZoneRegion extends TimeZone {
             return cached;
         }
 
-        const region = new ZoneRegion(id, ZoneRules.ofFixed(offset));
+        const region = new ZoneRegion(id, offset.getRules());
 
-        if (isQuarterHour(offset)) {
+        if (isQuarterHour(offset.getTotalSeconds())) {
             ZoneRegion.REGIONS.set(id, region);
         }
 
@@ -291,6 +291,8 @@ class ZoneRegion extends TimeZone {
  */
 export class ZoneOffset extends TimeZone {
     private static OFFSETS = new Map<string, ZoneOffset>();
+
+    private static OFFSETS_BY_SECONDS = new Map<number, ZoneOffset>();
 
     /**
      * The maximum offset in seconds, corresponding to `+18:00`.
@@ -387,7 +389,7 @@ export class ZoneOffset extends TimeZone {
             Number.parseInt(groups.seconds ?? '0', 10) * sign,
         );
 
-        if (isQuarterHour(offset)) {
+        if (isQuarterHour(offset.getTotalSeconds())) {
             ZoneOffset.OFFSETS.set(id, offset);
         }
 
@@ -456,7 +458,19 @@ export class ZoneOffset extends TimeZone {
             return ZoneOffset.UTC;
         }
 
-        return new ZoneOffset(totalSeconds);
+        if (!isQuarterHour(totalSeconds)) {
+            return new ZoneOffset(totalSeconds);
+        }
+
+        let offset = ZoneOffset.OFFSETS_BY_SECONDS.get(totalSeconds);
+
+        if (offset === undefined) {
+            offset = new ZoneOffset(totalSeconds);
+
+            ZoneOffset.OFFSETS_BY_SECONDS.set(totalSeconds, offset);
+        }
+
+        return offset;
     }
 
     /**
@@ -510,6 +524,6 @@ export class ZoneOffset extends TimeZone {
     }
 }
 
-function isQuarterHour(offset: ZoneOffset): boolean {
-    return offset.getTotalSeconds() % (15 * LocalTime.SECONDS_PER_MINUTE) === 0;
+function isQuarterHour(totalSeconds: number): boolean {
+    return totalSeconds % (15 * LocalTime.SECONDS_PER_MINUTE) === 0;
 }

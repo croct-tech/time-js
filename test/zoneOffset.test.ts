@@ -11,6 +11,21 @@ describe('A value object representing a time-zone offset', () => {
         expect(ZoneOffset.MIN_SECONDS).toBe(-18 * 3600);
     });
 
+    it('shares quarter-hour offsets across factories and spellings', () => {
+        const offset = ZoneOffset.of('+3');
+
+        expect(ZoneOffset.of('+03:00')).toBe(offset);
+        expect(ZoneOffset.ofTotal(3)).toBe(offset);
+        expect(ZoneOffset.ofTotalSeconds(10800)).toBe(offset);
+        expect(ZoneOffset.of('-00:00')).toBe(ZoneOffset.UTC);
+    });
+
+    it.each(['-18:00', '-05:45', '+18:00'])('reuses "%s" by total seconds', (id: string) => {
+        const offset = ZoneOffset.of(id);
+
+        expect(ZoneOffset.ofTotalSeconds(offset.getTotalSeconds())).toBe(offset);
+    });
+
     it.each([
         ['Z', 'Z', 0],
         ['z', 'Z', 0],

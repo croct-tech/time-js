@@ -157,7 +157,7 @@ describe('A value object representing a timezone', () => {
             .toBe(true);
     });
 
-    it.each(['America/Sao_Paulo', '-03:00', '+0545', 'UTC+05:45'])(
+    it.each(['Europe/Paris', '-05:45', '+0545', 'UTC-05:45', 'GMT0'])(
         'reuses the zone and rules for "%s"',
         (id: string) => {
             const zone = TimeZone.of(id);
@@ -176,10 +176,22 @@ describe('A value object representing a timezone', () => {
 
     it('shares prefixed zones across equivalent IDs and factories', () => {
         expect(TimeZone.of('UTC')).toBe(TimeZone.UTC);
+        expect(TimeZone.of('UTC+00:00')).toBe(TimeZone.UTC);
+        expect(TimeZone.of('UT+00:00')).toBe(TimeZone.of('UT'));
         expect(TimeZone.of('GMT+3')).toBe(TimeZone.ofOffset('GMT', ZoneOffset.ofTotal(3)));
     });
 
-    it.each(['+00:00:01', 'GMT+00:00:01'])('leaves uncommon offsets uncached for "%s"', (id: string) => {
+    it.each(['UTC', 'GMT', 'UT', 'GMT0'])('shares UTC rules with "%s"', (id: string) => {
+        expect(TimeZone.of(id).getRules()).toBe(ZoneOffset.UTC.getRules());
+    });
+
+    it('leaves uncommon offsets uncached when supplied directly', () => {
+        const offset = ZoneOffset.ofTotal(0, 0, 1);
+
+        expect(TimeZone.ofOffset('GMT', offset)).not.toBe(TimeZone.ofOffset('GMT', offset));
+    });
+
+    it.each(['+01:02', 'GMT+01:02', '+00:00:01', 'GMT+00:00:01'])('does not cache "%s"', (id: string) => {
         expect(TimeZone.of(id)).not.toBe(TimeZone.of(id));
     });
 
