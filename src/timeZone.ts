@@ -178,8 +178,9 @@ class ZoneRegion extends TimeZone {
 
     /**
      * The rules of the time zone, lazily resolved for region-based IDs.
+     * Keep this cache outside the enumerable state of the value object.
      */
-    private rules?: ZoneRules;
+    #rules?: ZoneRules;
 
     /**
      * Initializes a region-based time zone.
@@ -188,7 +189,7 @@ class ZoneRegion extends TimeZone {
         super();
 
         this.id = id;
-        this.rules = rules;
+        this.#rules = rules;
     }
 
     /**
@@ -280,9 +281,9 @@ class ZoneRegion extends TimeZone {
     }
 
     public getRules(): ZoneRules {
-        this.rules ??= ZoneRules.ofRegion(this.id);
+        this.#rules ??= ZoneRules.ofRegion(this.id);
 
-        return this.rules;
+        return this.#rules;
     }
 }
 
@@ -328,16 +329,17 @@ export class ZoneOffset extends TimeZone {
     private readonly totalSeconds: number;
 
     /**
-     * The string form of the offset, lazily formatted.
+     * The string form of the offset, lazily formatted without changing its enumerable state.
      */
-    private id?: string;
+    #id?: string;
 
     /**
      * The rules of the offset, lazily created.
      *
      * The offset never varies, so the rules describing it never do either.
+     * Keep this cache outside the enumerable state of the value object.
      */
-    private rules?: ZoneRules;
+    #rules?: ZoneRules;
 
     /**
      * Initializes an offset from its total number of seconds.
@@ -481,15 +483,15 @@ export class ZoneOffset extends TimeZone {
     }
 
     public getId(): string {
-        this.id ??= this.totalSeconds === 0 ? 'Z' : ZoneOffset.formatAmount(this.totalSeconds);
+        this.#id ??= this.totalSeconds === 0 ? 'Z' : ZoneOffset.formatAmount(this.totalSeconds);
 
-        return this.id;
+        return this.#id;
     }
 
     public getRules(): ZoneRules {
-        this.rules ??= ZoneRules.ofFixed(this);
+        this.#rules ??= ZoneRules.ofFixed(this);
 
-        return this.rules;
+        return this.#rules;
     }
 
     /**

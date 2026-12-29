@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {Instant, LocalDateTime, TimeZone, ZoneOffset, ZoneRules} from '../src';
 
 describe('A value object representing a timezone', () => {
@@ -165,6 +166,35 @@ describe('A value object representing a timezone', () => {
 
             expect(TimeZone.of(id)).toBe(zone);
             expect(TimeZone.of(id).getRules()).toBe(rules);
+        },
+    );
+
+    it('keeps a region structurally stable and cloneable after resolving an offset', () => {
+        const zone = TimeZone.of('Pacific/Chatham');
+        const before = structuredClone(zone);
+
+        expect(LocalDateTime.ofInstant(Instant.EPOCH, zone)).toBeInstanceOf(LocalDateTime);
+        expect(structuredClone(zone)).toEqual(before);
+        expect(before).toEqual({id: 'Pacific/Chatham'});
+        expect(TimeZone.of('Pacific/Chatham')).toBe(zone);
+    });
+
+    it.each(['+01:02:03', 'GMT-01:02:03'])(
+        'keeps equal uncached zones structurally equal after reading "%s"',
+        (id: string) => {
+            const fresh = TimeZone.of(id);
+            const used = TimeZone.of(id);
+
+            expect(used).not.toBe(fresh);
+            expect(isDeepStrictEqual(used, fresh)).toBe(true);
+
+            expect(used.getId()).toBe(id);
+            expect(used.getRules().getOffset(Instant.EPOCH).getTotalSeconds())
+                .toBe(id.startsWith('GMT') ? -3723 : 3723);
+
+            expect(used.equals(fresh)).toBe(true);
+            expect(isDeepStrictEqual(used, fresh)).toBe(true);
+            expect(structuredClone(used)).toEqual(structuredClone(fresh));
         },
     );
 
